@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trắc Nghiệm Sức Bền Tâm Lý</title>
+    <style>
+        :root { 
+            --primary: #4f46e5; --bg: #f3f4f6; --text: #1f2937; --card-bg: #ffffff;
+            --climber: #10b981; --camper: #f59e0b; --quitter: #ef4444;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); padding: 20px; color: var(--text); display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 800px; background: var(--card-bg); padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        #welcome-screen, #result-box { text-align: center; }
+        .progress-container { height: 10px; background: #e5e7eb; border-radius: 5px; margin-bottom: 20px; position: sticky; top: 10px; z-index: 100;}
+        #progress-bar { height: 100%; width: 0%; background: var(--primary); border-radius: 5px; transition: 0.3s; }
+        .question-block { margin-bottom: 25px; padding: 20px; border: 1px solid #f3f4f6; border-radius: 10px; }
+        .question-text { font-size: 17px; font-weight: 600; margin-bottom: 15px; display: block; color: var(--primary); }
+        .options { display: flex; flex-direction: column; gap: 10px; }
+        .options label { padding: 12px 15px; border: 2px solid #e5e7eb; border-radius: 8px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; }
+        .options input { margin-right: 12px; }
+        .options label.active { background: #eef2ff; border-color: var(--primary); color: var(--primary); font-weight: bold; }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-primary { background: var(--primary); color: white; margin-top: 20px; }
+        .score-display { font-size: 64px; font-weight: 800; margin: 10px 0; }
+        .rank-name { font-size: 32px; font-weight: 700; margin-top: 10px; padding: 15px; border-radius: 10px; color: white; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div id="welcome-screen">
+        <h1>🏔️ Trắc Nghiệm Sức Bền Tâm Lý</h1>
+        <p>Chào em! Hãy chọn cách suy nghĩ tự nhiên nhất của mình trong 8 tình huống sau.</p>
+        <button id="start-btn" class="btn btn-primary" onclick="startQuiz()" disabled>Đang tải dữ liệu...</button>
+    </div>
+
+    <div id="quiz-container" style="display:none;">
+        <div class="progress-container"><div id="progress-bar"></div></div>
+        <div id="quiz-area"></div>
+        <button class="btn btn-primary" onclick="processResult()">Xem kết quả</button>
+    </div>
+
+    <div id="result-box" style="display:none;">
+        <h2>Tổng điểm của bạn:</h2>
+        <div id="total-score" class="score-display">0</div>
+        <div id="rank-label" class="rank-name">---</div>
+        <br>
+        <button class="btn" onclick="location.reload()" style="background:#6b7280; color:white;">Làm lại bài kiểm tra</button>
+    </div>
+</div>
+
+<script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwgizl7Y_7vRhJOAJOK-2Y26iatwVoT9xhNI_yKwSApZMr4k7zSa-XVgqua_8GnPo87/exec";
+    let questions = [];
+
+    async function loadQuestions() {
+        try {
+            const response = await fetch(API_URL);
+            questions = await response.json();
+            if (questions.length > 0) {
+                const btn = document.getElementById('start-btn');
+                btn.disabled = false;
+                btn.innerText = "Bắt đầu ngay";
+            }
+        } catch (e) { alert("Lỗi kết nối dữ liệu Google Sheet!"); }
+    }
+
+    function startQuiz() {
+        document.getElementById('welcome-screen').style.display = 'none';
+        document.getElementById('quiz-container').style.display = 'block';
+        const area = document.getElementById('quiz-area');
+        area.innerHTML = questions.map(q => `
+            <div class="question-block">
+                <span class="question-text">Câu ${q.ID}: ${q.Question}</span>
+                <div class="options">
+                    ${[1,2,3,4,5].map(i => `
+                        <label id="label-${q.ID}-${i}">
+                            <input type="radio" name="q${q.ID}" value="${i}" onchange="updateUI(${q.ID}, ${i})"> ${i}. ${q['Opt'+i]}
+                        </label>
+                    `).join('')}
+                </div>
+            </div>`).join('');
+    }
+
+    function updateUI(id, score) {
+        for(let i=1; i<=5; i++) document.getElementById(`label-${id}-${i}`).classList.remove('active');
+        document.getElementById(`label-${id}-${score}`).classList.add('active');
+        const answered = document.querySelectorAll('input[type="radio"]:checked').length;
+        document.getElementById('progress-bar').style.width = (answered / questions.length) * 100 + "%";
+    }
+
+    function processResult() {
+        const selected = document.querySelectorAll('input[type="radio"]:checked');
+        if (selected.length < questions.length) { alert("Vui lòng hoàn thành tất cả câu hỏi!"); return; }
+        
+        let total = 0;
+        selected.forEach(s => total += parseInt(s.value));
+        
+        let rankName = "";
+        let rankColor = "";
+
+        // Phân loại dựa trên tài liệu [cite: 58]
+        if (total >= 32) {
+            rankName = "Nhà Leo Núi (Climber)";
+            rankColor = "var(--climber)";
+        } else if (total >= 20) {
+            rankName = "Người Cắm Trại (Camper)";
+            rankColor = "var(--camper)";
+        } else {
+            rankName = "Người Bỏ Cuộc (Quitter)";
+            rankColor = "var(--quitter)";
+        }
+
+        document.getElementById('total-score').innerText = total;
+        document.getElementById('total-score').style.color = rankColor;
+        
+        const lbl = document.getElementById('rank-label');
+        lbl.innerText = rankName; 
+        lbl.style.backgroundColor = rankColor;
+
+        document.getElementById('quiz-container').style.display = 'none';
+        document.getElementById('result-box').style.display = 'block';
+        window.scrollTo(0, 0);
+    }
+    loadQuestions();
+</script>
+</body>
+</html>
